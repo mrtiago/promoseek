@@ -188,7 +188,7 @@ def delete_keyword(keyword_id: int):
 def list_matches(limit: int = Query(50, ge=1, le=500)):
     with db.connect() as conn:
         return [dict(r) for r in conn.execute(
-            "SELECT * FROM matches ORDER BY matched_at DESC, id DESC LIMIT ?", (limit,))]
+            "SELECT * FROM matches ORDER BY id DESC LIMIT ?", (limit,))]
 
 
 @app.delete("/api/matches")
@@ -207,7 +207,7 @@ def status():
             return conn.execute(query).fetchone()[0]
         return {
             "running": monitor.connected(),
-            "detail": monitor.detail,
+            "detail": monitor.offline_reason(),
             "active_groups": count("SELECT COUNT(*) FROM groups WHERE active=1"),
             "active_keywords": count("SELECT COUNT(*) FROM keywords WHERE active=1"),
             "total_matches": count("SELECT COUNT(*) FROM matches"),
@@ -216,20 +216,18 @@ def status():
 
 @app.get("/metrics", response_class=PlainTextResponse)
 def metrics():
-    def up(client):
-        return int(bool(monitor.running and client and client.is_connected()))
     return (
         "# HELP promoseek_telegram_connected 1 if the Telegram client is connected.\n"
         "# TYPE promoseek_telegram_connected gauge\n"
-        f'promoseek_telegram_connected{{client="user"}} {up(monitor.user_client)}\n'
-        f'promoseek_telegram_connected{{client="bot"}} {up(monitor.bot_client)}\n'
+        f'promoseek_telegram_connected{{client="user"}} {int(monitor.client_up(monitor.user_client))}\n'
+        f'promoseek_telegram_connected{{client="bot"}} {int(monitor.client_up(monitor.bot_client))}\n'
     )
 
 
 @app.get("/api/my-groups")
 async def my_groups():
     if not monitor.connected():
-        raise HTTPException(503, monitor.detail or "Telegram not connected.")
+        raise HTTPException(503, monitor.offline_reason())
     return [
         {
             "title": dialog.title,

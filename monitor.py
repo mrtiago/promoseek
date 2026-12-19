@@ -6,6 +6,7 @@ import os
 from typing import Optional
 
 from telethon import TelegramClient, errors, events
+from telethon.utils import get_display_name
 
 from config import Settings
 from db import Database, now
@@ -19,9 +20,13 @@ CONNECT_TIMEOUT = 60        # Telethon retries forever, so give up and report th
 log = logging.getLogger(__name__)
 
 
-def build_client(session: str, settings: Settings) -> TelegramClient:
+class LoginNeeded(Exception):
+    pass
+
+
+def build_client(session: str, settings: Settings, retries: int = -1) -> TelegramClient:
     return TelegramClient(session, settings.api_id, settings.api_hash,
-                          connection_retries=-1, retry_delay=5, auto_reconnect=True)
+                          connection_retries=retries, retry_delay=5, auto_reconnect=True)
 
 
 def message_link(username: str, channel_id: Optional[int], message_id: int) -> str:
@@ -39,15 +44,19 @@ class MonitorManager:
         self.user_client: Optional[TelegramClient] = None
         self.bot_client: Optional[TelegramClient] = None
         self.running = False
-        self.detail = "Starting..."  # shown in the web page while offline
+        self.detail = "Starting..."  # why startup has not finished yet
         self.tasks: list[asyncio.Task] = []
 
     def connected(self) -> bool:
-        return bool(
-            self.running
-            and self.user_client and self.user_client.is_connected()
-            and self.bot_client and self.bot_client.is_connected()
-        )
+        return self.client_up(self.user_client) and self.client_up(self.bot_client)
+
+    def client_up(self, client: Optional[TelegramClient]) -> bool:
+        return bool(self.running and client and client.is_connected())
+
+    def offline_reason(self) -> str:
+        if self.connected():
+            return ""
+        return self.detail or "Reconnecting to Telegram..."
 
     async def start(self):
         """Connect in the background so the web page can explain what is wrong."""
@@ -62,48 +71,47 @@ class MonitorManager:
         while True:
             delay = RETRY_DELAY
             try:
-                if await asyncio.wait_for(self._connect(), CONNECT_TIMEOUT):
-                    self.running = True
-                    self.detail = ""
-                    self.tasks.append(asyncio.create_task(self._watchdog()))
-                    log.info("Telethon monitor started.")
-                    return
-                # No retry: reopening the session file would disturb login.py.
-                self.detail = "Telegram login needed: stop Promoseek, run login.py and start it again"
-                log.error(self.detail)
-                await self._disconnect()
+                await asyncio.wait_for(self._connect(), CONNECT_TIMEOUT)
+                self.running = True
+                self.detail = ""
+                self.tasks.append(asyncio.create_task(self._watchdog()))
+                log.info("Telethon monitor started.")
                 return
+            except LoginNeeded:
+                # No retry: reopening the session file would disturb login.py.
+                delay = None
+                self.detail = "Telegram login needed: stop Promoseek, run login.py and start it again"
             except TimeoutError:
                 self.detail = "Could not reach Telegram"
             except (errors.ApiIdInvalidError, errors.AccessTokenInvalidError,
                     errors.AccessTokenExpiredError) as e:
+                delay = None
                 self.detail = f"Telegram rejected the credentials ({type(e).__name__})"
-                log.error("%s. Fix the settings and restart.", self.detail)
-                await self._disconnect()
-                return
             except errors.FloodWaitError as e:
                 delay = e.seconds + 1
                 self.detail = f"Telegram asked to wait {delay}s"
             except Exception as e:
                 log.exception("Startup failed")
                 self.detail = f"Startup failed ({type(e).__name__})"
-            log.warning("%s. Trying again in %ds.", self.detail, delay)
             await self._disconnect()
+            if delay is None:
+                log.error("%s. Not trying again until restarted.", self.detail)
+                return
+            log.warning("%s. Trying again in %ds.", self.detail, delay)
             await asyncio.sleep(delay)
 
-    async def _connect(self) -> bool:
+    async def _connect(self):
         self.user_client = build_client(self.settings.user_session, self.settings)
         await self.user_client.connect()
         # Not is_user_authorized(): it also says "no" on temporary Telegram errors.
         try:
             if await self.user_client.get_me() is None:
-                return False
+                raise LoginNeeded
         except errors.AuthKeyError:
-            return False
+            raise LoginNeeded from None
         self.bot_client = build_client(self.settings.bot_session, self.settings)
         await self.bot_client.start(bot_token=self.settings.bot_token)
         self.user_client.add_event_handler(self.handle_message, events.NewMessage())
-        return True
 
     async def _watchdog(self):
         offline_since = None
@@ -113,12 +121,10 @@ class MonitorManager:
                 if offline_since is not None:
                     log.info("Watchdog: Telegram connection restored.")
                 offline_since = None
-                self.detail = ""
                 continue
             current = asyncio.get_running_loop().time()
             if offline_since is None:
                 offline_since = current
-                self.detail = "Reconnecting to Telegram..."
                 log.warning("Watchdog: Telegram client disconnected, waiting for reconnect...")
             elif current - offline_since >= WATCHDOG_MAX_OFFLINE:
                 log.error("Watchdog: offline for %ds, exiting so the service restarts.",
@@ -135,19 +141,24 @@ class MonitorManager:
         username = getattr(chat, "username", None) or ""
         title = getattr(chat, "title", None) or username
 
-        for group_name, found in self._find_matches(username, title, text):
-            sender = event.sender  # cached: a network request here could fail and lose the match
-            sender_username = getattr(sender, "username", None)
-            sender_name = (f"@{sender_username}" if sender_username
-                           else getattr(sender, "first_name", None) or title or "Unknown")
+        groups = self._find_matches(username, title, text)
+        if not groups:
+            return
+
+        sender = event.sender  # cached: a network request here could fail and lose the match
+        sender_username = getattr(sender, "username", None)
+        sender_name = (f"@{sender_username}" if sender_username
+                       else get_display_name(sender) or title or "Unknown")
+        link = message_link(username, getattr(chat, "id", None) if event.is_channel else None,
+                            event.message.id)
+
+        for group_name, found in groups:
             with self.db.connect() as conn:
                 conn.execute(
                     "INSERT INTO matches (group_name, keyword, sender, message, message_id, matched_at)"
                     " VALUES (?,?,?,?,?,?)",
                     (group_name, ", ".join(found), sender_name, text, event.message.id, now()),
                 )
-            link = message_link(username, getattr(chat, "id", None) if event.is_channel else None,
-                                event.message.id)
             keywords = ", ".join(f"`{k}`" for k in found)
             notification = (
                 f"**Deal alert!**\n\n"

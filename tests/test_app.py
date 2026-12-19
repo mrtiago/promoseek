@@ -30,9 +30,7 @@ def settings(**changes):
 class ApiTest(unittest.TestCase):
     def setUp(self):
         web.settings.db_path.unlink(missing_ok=True)
-        self.client = TestClient(web.app, base_url="http://localhost")
-        self.client.__enter__()
-        self.addCleanup(self.client.__exit__, None, None, None)
+        self.client = self.enterContext(TestClient(web.app, base_url="http://localhost"))
 
     def add_group(self, name="canal"):
         self.client.post("/api/groups", json={"name": name})
@@ -128,15 +126,16 @@ class MonitorTest(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(self.manager.tasks[0], 5)
 
     async def test_retries_until_network_is_ready(self):
-        connect = AsyncMock(side_effect=[OSError("offline"), TimeoutError(), True])
+        connect = AsyncMock(side_effect=[OSError("offline"), TimeoutError(), None])
         with self.assertLogs("monitor", "WARNING"):
             await self.start_with(connect)
         self.assertEqual(connect.await_count, 3)
         self.assertTrue(self.manager.running)
+        self.assertEqual(self.manager.offline_reason(), "Reconnecting to Telegram...")
         await self.manager.stop()
 
     async def test_missing_login_stops_without_touching_the_session(self):
-        connect = AsyncMock(return_value=False)
+        connect = AsyncMock(side_effect=telegram.LoginNeeded)
         with self.assertLogs("monitor", "ERROR"):
             await self.start_with(connect)
         self.assertEqual(connect.await_count, 1)
@@ -149,7 +148,6 @@ class MonitorTest(unittest.IsolatedAsyncioTestCase):
             attempts.append(self.manager.detail)
             if len(attempts) == 1:
                 await asyncio.sleep(60)
-            return True
 
         with patch.object(telegram, "CONNECT_TIMEOUT", 0.05), self.assertLogs("monitor", "WARNING"):
             await self.start_with(connect)
@@ -160,7 +158,7 @@ class MonitorTest(unittest.IsolatedAsyncioTestCase):
         self.manager.user_client = AsyncMock()
         self.manager.user_client.disconnect.side_effect = sqlite3.OperationalError("database is locked")
         with self.assertLogs("monitor", "ERROR"):
-            await self.start_with(AsyncMock(side_effect=[OSError(), True]))
+            await self.start_with(AsyncMock(side_effect=[OSError(), None]))
         self.assertTrue(self.manager.running)
 
     async def test_bad_credentials_stop_with_explanation(self):

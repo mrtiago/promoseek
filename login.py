@@ -14,6 +14,9 @@ from config import load_settings
 from monitor import build_client
 
 
+RETRIES = 5  # fail with an error instead of trying forever
+
+
 def ask_phone() -> str:
     return input("Phone number, with country code (+55...): ")
 
@@ -27,21 +30,21 @@ async def main():
     settings.data_dir.mkdir(parents=True, exist_ok=True)
 
     print("Step 1 of 2: your account, used to read the channels.")
-    user = build_client(settings.user_session, settings)
+    user = build_client(settings.user_session, settings, RETRIES)
     try:
         await user.start(phone=ask_phone)
     except errors.AuthKeyError:
         print("Telegram invalidated the saved session. Logging in again.")
         await user.disconnect()
         user.session.delete()
-        user = build_client(settings.user_session, settings)
+        user = build_client(settings.user_session, settings, RETRIES)
         await user.start(phone=ask_phone)
     me = await user.get_me()
     await user.disconnect()
     print(f"Logged in as {me.first_name}.")
 
     print("Step 2 of 2: your bot, used to notify you.")
-    bot = build_client(settings.bot_session, settings)
+    bot = build_client(settings.bot_session, settings, RETRIES)
     await bot.start(bot_token=settings.bot_token)
     try:
         await bot.send_message(settings.chat_id, "Promoseek is ready.")

@@ -314,11 +314,12 @@ var dialogsLoaded = false;
 var sugIndex   = -1;
 
 async function loadDialogs() {
+  dialogsLoaded = true;
   try {
     allDialogs = await api('/api/my-groups');
-    dialogsLoaded = true;
   } catch(e) {
     console.error('Failed to load dialogs', e);
+    setTimeout(function() { dialogsLoaded = false; }, 60000);  // let the status poll try again
     allDialogs = [];
   }
 }
