@@ -1,0 +1,14 @@
+# Credenciais e sessões: um .session dá acesso à conta do Telegram
+*.session
+*.session-journal
+.env
+*.service
+# Dados e ambiente
+*.db
+*.log
+venv/
+__pycache__/
+*.bak*
+
+# Notas internas (homelab, histórico, avaliação)
+privado/
