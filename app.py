@@ -208,7 +208,6 @@ def status():
         return {
             "running": monitor.connected(),
             "detail": monitor.offline_reason(),
-            "active_groups": count("SELECT COUNT(*) FROM groups WHERE active=1"),
             "active_keywords": count("SELECT COUNT(*) FROM keywords WHERE active=1"),
             "total_matches": count("SELECT COUNT(*) FROM matches"),
         }
@@ -232,8 +231,6 @@ async def my_groups():
         {
             "title": dialog.title,
             "username": getattr(dialog.entity, "username", None),
-            "type": "channel" if dialog.is_channel else "group",
-            "id": dialog.id,
         }
         async for dialog in monitor.user_client.iter_dialogs()
         if dialog.is_group or dialog.is_channel

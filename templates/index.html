@@ -90,8 +90,10 @@
   .match-meta time { margin-left: auto; }
   .hit { font-family: var(--mono); font-size: 13px; color: var(--accent); }
   .message { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .message.long { max-height: 12em; overflow: hidden; -webkit-mask: linear-gradient(#000 75%, transparent); mask: linear-gradient(#000 75%, transparent); }
-  .match-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 14px; }
+  .message.closed { max-height: 12em; overflow: hidden; }
+  .message.cut { -webkit-mask: linear-gradient(#000 75%, transparent); mask: linear-gradient(#000 75%, transparent); }
+  .match-actions { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .match-actions > * { margin-top: 8px; }
   .filter { max-width: 260px; }
   .empty { color: var(--muted); text-align: center; padding: 36px 20px; border: 1px dashed var(--border); border-radius: var(--radius); }
   .empty strong { display: block; color: var(--text); }
@@ -167,11 +169,12 @@ function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 
-// Links become clickable and Telegram bold/code marks are removed. Only http(s) URLs.
+// Links become clickable, without the punctuation that follows them, and Telegram style marks are removed.
+// Only http(s) URLs.
 function formatMessage(text) {
-  return String(text).split(/(https?:\/\/[^\s<>"'`*)\]]+)/).map((part, i) =>
+  return String(text).split(/(https?:\/\/[^\s<>"'`*)\]]*[^\s<>"'`*)\].,;:!?_~])/).map((part, i) =>
     i % 2 ? `<a href="${esc(part)}" target="_blank" rel="noopener noreferrer">${esc(part)}</a>`
-          : esc(part.replace(/\*\*|__|`/g, ''))
+          : esc(part.replace(/\*\*|__|~~|`/g, ''))
   ).join('');
 }
 
@@ -205,7 +208,7 @@ function toast(message, undo) {
 async function run(action) {
   try {
     await action();
-    await refresh();
+    await refresh().catch(() => {});  // the change was saved; the polling reports a lost connection
     return true;
   } catch (error) {
     toast(error.message);
@@ -251,22 +254,29 @@ function groupHtml(group) {
 
 function matchHtml(match) {
   const channel = dialogs.find(d => d.username && d.username.toLowerCase() === match.group_name.toLowerCase());
-  const long = match.message.length > 600 || match.message.split('\n').length > 9;
+  const sender = match.sender || '';
   const open = expanded.has(match.id);
-  const actions = [
-    channel && match.message_id ? `<a href="https://t.me/${esc(channel.username)}/${Number(match.message_id)}" target="_blank" rel="noopener noreferrer">Open in Telegram</a>` : '',
-    long ? `<button class="quiet" id="more-${match.id}" data-do="expand" data-id="${match.id}" aria-expanded="${open}">${open ? 'Show less' : 'Show more'}</button>` : '',
-  ].join('');
+  const link = channel && match.message_id ? `<a href="https://t.me/${esc(channel.username)}/${Number(match.message_id)}" target="_blank" rel="noopener noreferrer">Open in Telegram</a>` : '';
   return `
     <article class="card">
       <div class="match-meta">
         <strong>${esc(match.group_name)}</strong>
         <span class="hit">${esc(match.keyword)}</span>
+        ${sender.replace(/^@/, '').toLowerCase() === match.group_name.toLowerCase() ? '' : `<span>${esc(sender)}</span>`}
         <time datetime="${esc(match.matched_at.replace(' ', 'T'))}">${esc(match.matched_at.slice(0, 16))}</time>
       </div>
-      <div class="message ${long && !open ? 'long' : ''}">${formatMessage(match.message)}</div>
-      ${actions ? `<div class="match-actions">${actions}</div>` : ''}
+      <div class="message ${open ? '' : 'closed'}">${formatMessage(match.message)}</div>
+      <div class="match-actions">${link}<button class="quiet" id="more-${match.id}" data-do="expand" data-id="${match.id}" aria-expanded="${open}">${open ? 'Show less' : 'Show more'}</button></div>
     </article>`;
+}
+
+// "Show more" only appears when the text really does not fit.
+function markCutMessages() {
+  $('matches').querySelectorAll('.message').forEach(message => {
+    const cut = message.scrollHeight > message.clientHeight + 1;
+    message.classList.toggle('cut', cut);
+    message.nextElementSibling.querySelector('button').hidden = !cut && message.classList.contains('closed');
+  });
 }
 
 function renderAll() {
@@ -282,6 +292,7 @@ function renderAll() {
   render($('matches'), visible.map(matchHtml).join('') || (matches.length
     ? '<p class="empty"><strong>Nothing matches this filter</strong>Try another word.</p>'
     : '<p class="empty"><strong>No alerts yet</strong>Posts that match your keywords will appear here and in your Telegram.</p>'));
+  markCutMessages();
 }
 
 async function refresh() {
@@ -440,6 +451,7 @@ $('matches').addEventListener('click', event => {
 });
 
 $('filter').addEventListener('input', renderAll);
+window.addEventListener('resize', markCutMessages);
 $('clear').addEventListener('click', () => {
   if (confirm(`Delete all ${total} alerts from the history? This cannot be undone.`)) {
     run(() => api('/matches', 'DELETE'));
