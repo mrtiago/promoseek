@@ -2,537 +2,451 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Promoseek Monitor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Promoseek</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234ade80' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m20 20-4.8-4.8'/%3E%3C/svg%3E">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
-
   :root {
-    --bg:        #0e1117;
-    --surface:   #161b27;
-    --border:    #242938;
-    --accent:    #2ea8ff;
-    --accent-dim:#1a4a6e;
-    --danger:    #ff4d6d;
-    --success:   #00c48c;
-    --muted:     #4a5568;
-    --text:      #e2e8f0;
-    --text-dim:  #718096;
-    --mono:      'JetBrains Mono', monospace;
+    --bg: #0f172a;
+    --card: #1b2336;
+    --raised: #272f42;
+    --border: #3b475c;
+    --text: #f8fafc;
+    --muted: #a3b1c6;
+    --accent: #4ade80;
+    --on-accent: #0f172a;
+    --warn: #fbbf24;
+    --danger: #fca5a5;
+    --link: #7dd3fc;
+    --radius: 10px;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); }
+  h1 { font-size: 18px; }
+  h2 { font-size: 16px; }
+  a { color: var(--link); }
+  ul { list-style: none; padding: 0; }
+  :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  [hidden] { display: none !important; }
 
-  body {
-    font-family: 'Inter', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    font-size: 14px;
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--border); }
+  h1 { display: flex; align-items: center; gap: 10px; }
+  h1 svg { width: 22px; height: 22px; color: var(--accent); flex-shrink: 0; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--warn); text-align: right; }
+  .status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+  .status.online { color: var(--accent); }
+
+  main { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 24px; max-width: 1280px; margin: 0 auto; padding: 24px; align-items: start; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin-bottom: 12px; }
+  .count { color: var(--muted); font-weight: 400; font-size: 14px; }
+
+  input[type="text"], input[type="search"] { width: 100%; min-height: 40px; padding: 8px 12px; background: var(--bg); color: var(--text); border: 1px solid #64748b; border-radius: 8px; font: inherit; }
+  input::placeholder { color: var(--muted); opacity: 1; }
+  label { display: block; font-size: 14px; margin-bottom: 6px; }
+  .help { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .row { display: flex; gap: 8px; }
+
+  button { font: inherit; font-size: 14px; color: var(--text); background: none; border: 1px solid transparent; border-radius: 8px; min-height: 36px; padding: 6px 12px; cursor: pointer; white-space: nowrap; transition: background-color .15s; }
+  button:hover { background: var(--raised); }
+  .primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .primary:hover { background: #86efac; }
+  .quiet { color: var(--muted); border-color: var(--border); }
+  .icon { display: inline-grid; place-items: center; min-width: 36px; padding: 0; color: var(--muted); }
+  .icon:hover { color: var(--danger); }
+  .icon svg { width: 16px; height: 16px; }
+
+  .switch { width: 44px; min-height: 36px; padding: 0; display: inline-grid; place-items: center; }
+  .switch:hover { background: none; }
+  .switch span { width: 38px; height: 22px; border-radius: 11px; background: #64748b; position: relative; transition: background-color .15s; }
+  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch[aria-checked="true"] span { background: #16a34a; }
+  .switch[aria-checked="true"] span::after { transform: translateX(16px); }
+
+  .add { position: relative; margin-bottom: 16px; }
+  .suggestions { position: absolute; z-index: 10; left: 0; right: 0; top: 100%; margin-top: 4px; max-height: 320px; overflow-y: auto; background: var(--raised); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 28px #0008; }
+  .suggestions li { padding: 8px 12px; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+  .suggestions li:hover, .suggestions li[aria-selected="true"] { background: #3b475c; }
+  .suggestions small { display: block; color: var(--muted); }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .group-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+  .group-head h3 { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+  .paused h3, .paused .chips { opacity: .65; }
+  .tag { font-size: 12px; font-weight: 400; color: var(--warn); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .chip { display: flex; max-width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); }
+  .chip button { border-radius: 7px; min-height: 32px; }
+  .chip .word { font-family: var(--mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; padding-right: 4px; }
+  .chip .word:hover { text-decoration: underline; background: none; }
+  .chip .word[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+  .chip .icon { min-width: 32px; }
+
+  .match-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+  .match-meta strong { color: var(--text); }
+  .match-meta time { margin-left: auto; }
+  .hit { font-family: var(--mono); font-size: 13px; color: var(--accent); }
+  .message { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .message.long { max-height: 12em; overflow: hidden; -webkit-mask: linear-gradient(#000 75%, transparent); mask: linear-gradient(#000 75%, transparent); }
+  .match-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 14px; }
+  .filter { max-width: 260px; }
+  .empty { color: var(--muted); text-align: center; padding: 36px 20px; border: 1px dashed var(--border); border-radius: var(--radius); }
+  .empty strong { display: block; color: var(--text); }
+
+  #toast { position: fixed; z-index: 20; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 8px 16px; background: #f8fafc; color: #0f172a; border-radius: 8px; box-shadow: 0 8px 24px #0008; }
+  #toast button { color: #0f172a; font-weight: 600; text-decoration: underline; }
+  #toast button:hover { background: #e2e8f0; }
+
+  @media (max-width: 800px) {
+    header { padding: 12px 16px; }
+    main { grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 32px; }
+    input[type="text"], input[type="search"] { font-size: 16px; min-height: 44px; }
+    button, .chip button, .switch { min-height: 44px; }
+    .icon, .chip .icon { min-width: 44px; }
+    .history-head { flex-wrap: wrap; }
+    .filter { max-width: none; flex: 1; }
   }
-
-  /* HEADER */
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 18px 28px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
-  }
-
-  .logo {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: -0.3px;
-  }
-
-  .logo-icon { font-size: 22px; }
-
-  .status-pill {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text-dim);
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 5px 12px;
-  }
-
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-  .dot.online { background: var(--success); box-shadow: 0 0 6px var(--success); }
-
-  /* STATS */
-  .stats-bar {
-    display: flex;
-    gap: 1px;
-    background: var(--border);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .stat { flex: 1; padding: 14px 20px; background: var(--surface); text-align: center; }
-  .stat-val { font-family: var(--mono); font-size: 22px; font-weight: 500; color: var(--accent); line-height: 1; }
-  .stat-label { font-size: 11px; color: var(--text-dim); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
-
-  /* LAYOUT */
-  .layout {
-    display: grid;
-    grid-template-columns: 420px 1fr;
-    height: calc(100vh - 107px);
-  }
-
-  .panel { border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
-  .panel-header { padding: 16px 20px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
-  .panel-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-dim); }
-  .panel-body { flex: 1; overflow-y: auto; padding: 12px; }
-
-  /* ADD FORM */
-  .add-form { padding: 12px; border-bottom: 1px solid var(--border); position: relative; }
-  .add-form-row { display: flex; gap: 8px; }
-
-  input[type="text"] {
-    flex: 1;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 8px 12px;
-    color: var(--text);
-    font-size: 13px;
-    font-family: var(--mono);
-    outline: none;
-    transition: border-color .15s;
-    width: 100%;
-  }
-
-  input[type="text"]:focus { border-color: var(--accent); }
-  input[type="text"]::placeholder { color: var(--muted); }
-
-  /* SUGGESTIONS DROPDOWN */
-  .suggestions {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    top: calc(100% - 2px);
-    background: var(--surface);
-    border: 1px solid var(--accent);
-    border-top: none;
-    border-radius: 0 0 6px 6px;
-    z-index: 100;
-    max-height: 220px;
-    overflow-y: auto;
-    display: none;
-  }
-
-  .suggestions.open { display: block; }
-
-  .suggestion-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 14px;
-    cursor: pointer;
-    transition: background .1s;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .suggestion-item:last-child { border-bottom: none; }
-  .suggestion-item:hover, .suggestion-item.highlighted { background: var(--accent-dim); }
-
-  .sug-title { font-size: 13px; font-weight: 500; color: var(--text); }
-  .sug-username { font-family: var(--mono); font-size: 11px; color: var(--accent); }
-  .sug-type { font-size: 10px; color: var(--muted); margin-left: auto; text-transform: uppercase; }
-  .sug-loading { padding: 12px 14px; font-size: 12px; color: var(--text-dim); text-align: center; }
-
-  /* BUTTONS */
-  button {
-    cursor: pointer;
-    border: none;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 8px 14px;
-    transition: opacity .15s;
-    white-space: nowrap;
-  }
-
-  button:hover { opacity: .85; }
-  .btn-primary { background: var(--accent); color: #000; }
-  .btn-danger  { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 4px 9px; font-size: 11px; }
-  .btn-ghost   { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
-
-  /* GROUP CARDS */
-  .group-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
-  .group-card.inactive { opacity: .5; }
-  .group-card-header { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; }
-  .group-name { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--accent); }
-  .group-actions { display: flex; align-items: center; gap: 6px; }
-
-  .toggle { width: 34px; height: 18px; background: var(--muted); border-radius: 9px; position: relative; cursor: pointer; transition: background .2s; flex-shrink: 0; }
-  .toggle.on { background: var(--accent); }
-  .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: white; transition: left .2s; }
-  .toggle.on::after { left: 18px; }
-
-  /* KEYWORDS */
-  .keywords-area { padding: 0 14px 12px; border-top: 1px solid var(--border); }
-  .kw-add { display: flex; gap: 6px; margin: 10px 0 8px; }
-  .kw-list { display: flex; flex-wrap: wrap; gap: 6px; }
-
-  .kw-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-family: var(--mono); font-size: 11px; color: var(--text); }
-  .kw-chip.inactive { opacity: .4; }
-
-  .kw-toggle { width: 22px; height: 12px; background: var(--muted); border-radius: 6px; position: relative; cursor: pointer; transition: background .2s; flex-shrink: 0; }
-  .kw-toggle.on { background: var(--success); }
-  .kw-toggle::after { content: ''; position: absolute; top: 1px; left: 1px; width: 10px; height: 10px; border-radius: 50%; background: white; transition: left .2s; }
-  .kw-toggle.on::after { left: 11px; }
-
-  .kw-del { color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px; }
-  .kw-del:hover { color: var(--danger); }
-
-  /* MATCHES PANEL */
-  .matches-panel { display: flex; flex-direction: column; overflow: hidden; }
-  .matches-header { padding: 16px 20px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
-  .matches-body { flex: 1; overflow-y: auto; padding: 12px 16px; }
-
-  .match-card { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 6px; padding: 12px 14px; margin-bottom: 8px; }
-  .match-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
-  .match-kw { font-family: var(--mono); font-size: 11px; background: var(--accent-dim); color: var(--accent); border-radius: 3px; padding: 2px 6px; }
-  .match-group { font-size: 11px; color: var(--text-dim); }
-  .match-sender { font-size: 11px; color: var(--success); margin-left: auto; }
-  .match-time { font-family: var(--mono); font-size: 10px; color: var(--muted); }
-  .match-text { font-size: 12px; color: var(--text); line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 120px; overflow-y: auto; background: var(--bg); border-radius: 4px; padding: 8px 10px; }
-
-  /* EMPTY STATE */
-  .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
-  .empty-icon { font-size: 32px; margin-bottom: 10px; }
-  .empty p { font-size: 12px; line-height: 1.6; }
-
-  /* SCROLLBAR */
-  ::-webkit-scrollbar { width: 4px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo">
-    <span class="logo-icon">&#128225;</span>
-    Promoseek Monitor
-  </div>
-  <div class="status-pill">
-    <span class="dot" id="status-dot"></span>
-    <span id="status-text">Connecting...</span>
-  </div>
+  <h1>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg>
+    Promoseek
+  </h1>
+  <p class="status" id="status" role="status">Connecting...</p>
 </header>
 
-<div class="stats-bar">
-  <div class="stat">
-    <div class="stat-val" id="stat-groups">-</div>
-    <div class="stat-label">Active Groups</div>
-  </div>
-  <div class="stat">
-    <div class="stat-val" id="stat-keywords">-</div>
-    <div class="stat-label">Active Keywords</div>
-  </div>
-  <div class="stat">
-    <div class="stat-val" id="stat-matches">-</div>
-    <div class="stat-label">Total Matches</div>
-  </div>
-</div>
-
-<div class="layout">
-
-  <div class="panel">
-    <div class="panel-header">
-      <span class="panel-title">Groups &amp; Keywords</span>
-    </div>
-    <div class="add-form" id="add-form">
-      <div class="add-form-row">
-        <input type="text" id="group-input" placeholder="Search your groups..." autocomplete="off" />
-        <button class="btn-primary" onclick="addGroupManual()">Add</button>
+<main>
+  <section aria-labelledby="channels-title">
+    <div class="section-head"><h2 id="channels-title">Channels <span class="count" id="channel-count"></span></h2></div>
+    <form class="add" id="add-group">
+      <label for="group-input">Add a channel you follow</label>
+      <div class="row">
+        <input type="text" id="group-input" placeholder="Name or @username" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list">
+        <button class="primary">Add</button>
       </div>
-      <div class="suggestions" id="suggestions"></div>
-    </div>
-    <div class="panel-body" id="groups-list">
-      <div class="empty">
-        <div class="empty-icon">&#128101;</div>
-        <p>No groups yet.<br>Search and select a group above.</p>
-      </div>
-    </div>
-  </div>
+      <ul class="suggestions" id="suggestions" role="listbox" aria-label="Your channels" hidden></ul>
+    </form>
+    <div id="groups"></div>
+    <p class="help">Spacing, case and punctuation do not matter. Use <code>-word</code> to exclude: <code>5060ti 16 -radeon</code>. Click a keyword to pause it.</p>
+  </section>
 
-  <div class="matches-panel">
-    <div class="matches-header">
-      <span class="panel-title">Match Log</span>
-      <button class="btn-ghost" onclick="clearMatches()" style="font-size:11px;padding:5px 10px;">Clear all</button>
+  <section aria-labelledby="history-title">
+    <div class="section-head history-head">
+      <h2 id="history-title">Alerts <span class="count" id="match-count"></span></h2>
+      <input type="search" class="filter" id="filter" placeholder="Filter alerts" aria-label="Filter alerts">
+      <button class="quiet" id="clear">Clear history</button>
     </div>
-    <div class="matches-body" id="matches-list">
-      <div class="empty">
-        <div class="empty-icon">&#128269;</div>
-        <p>No matches yet.<br>Matches will appear here when keywords are detected.</p>
-      </div>
-    </div>
-  </div>
+    <div id="matches"></div>
+  </section>
+</main>
 
-</div>
+<div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
 
 <script>
-// API helper
-async function api(path, method, body) {
-  var opts = { method: method || 'GET', headers: { 'Content-Type': 'application/json' } };
-  if (body) opts.body = JSON.stringify(body);
-  var r = await fetch(path, opts);
-  if (!r.ok) {
-    var e = await r.json().catch(function() { return {}; });
-    throw new Error(e.detail || 'Request failed');
+const $ = id => document.getElementById(id);
+const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const REFRESH = 5000;
+const SHOWN = 100;
+
+let groups = [];
+let matches = [];
+let total = 0;
+let dialogs = [];
+let dialogsRequested = false;
+const expanded = new Set();
+
+// Telegram text is written by strangers: everything goes through esc() before innerHTML.
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
+
+// Links become clickable and Telegram bold/code marks are removed. Only http(s) URLs.
+function formatMessage(text) {
+  return String(text).split(/(https?:\/\/[^\s<>"'`*)\]]+)/).map((part, i) =>
+    i % 2 ? `<a href="${esc(part)}" target="_blank" rel="noopener noreferrer">${esc(part)}</a>`
+          : esc(part.replace(/\*\*|__|`/g, ''))
+  ).join('');
+}
+
+async function api(path, method = 'GET', body) {
+  const response = await fetch('/api' + path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body && JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(typeof error.detail === 'string' ? error.detail : 'Something went wrong. Try again.');
   }
-  return r.json();
+  return response.json();
 }
 
-// STATUS
-async function refreshStatus() {
+// TOAST
+
+let toastTimer;
+function toast(message, undo) {
+  const [text, button] = $('toast').children;
+  text.textContent = message;
+  button.hidden = !undo;
+  button.onclick = () => { $('toast').hidden = true; run(undo); };
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 8000 : 5000);
+}
+
+// Runs a change, reloads the data and reports errors. Returns whether it worked.
+async function run(action) {
   try {
-    var s = await api('/api/status');
-    document.getElementById('status-dot').className = 'dot ' + (s.running ? 'online' : '');
-    document.getElementById('status-text').textContent = s.running ? 'Online' : (s.detail || 'Offline');
-    if (s.running && !dialogsLoaded) loadDialogs();
-    document.getElementById('stat-groups').textContent   = s.active_groups;
-    document.getElementById('stat-keywords').textContent = s.active_keywords;
-    document.getElementById('stat-matches').textContent  = s.total_matches;
-  } catch(e) { console.error('status error', e); }
+    await action();
+    await refresh();
+    return true;
+  } catch (error) {
+    toast(error.message);
+    return false;
+  }
 }
 
-// AUTOCOMPLETE
-var allDialogs = [];
-var dialogsLoaded = false;
-var sugIndex   = -1;
+// RENDER
+
+// Only touches the page when something changed, so focus, typing and scroll survive the polling.
+function render(element, html) {
+  if (element.renderedHtml === html) return;
+  const focused = element.contains(document.activeElement) ? document.activeElement.id : '';
+  const typed = {};
+  element.querySelectorAll('input').forEach(input => { typed[input.id] = input.value; });
+  element.innerHTML = html;
+  element.renderedHtml = html;
+  element.querySelectorAll('input').forEach(input => { input.value = typed[input.id] || ''; });
+  if (focused && $(focused)) $(focused).focus();
+}
+
+function groupHtml(group) {
+  const name = esc(group.name);
+  const chips = group.keywords.map(k => `
+    <li class="chip">
+      <button class="word" id="word-${k.id}" data-do="toggle-keyword" data-id="${k.id}" aria-pressed="${Boolean(k.active)}" title="${k.active ? 'Pause' : 'Resume'} ${esc(k.keyword)}">${esc(k.keyword)}</button>
+      <button class="icon" id="remove-${k.id}" data-do="delete-keyword" data-id="${k.id}" aria-label="Remove keyword ${esc(k.keyword)}">${ICON_X}</button>
+    </li>`).join('');
+  return `
+    <article class="card ${group.active ? '' : 'paused'}">
+      <div class="group-head">
+        <h3>${name} ${group.active ? '' : '<span class="tag">Paused</span>'}</h3>
+        <button class="switch" role="switch" id="switch-${group.id}" data-do="toggle-group" data-id="${group.id}" aria-checked="${Boolean(group.active)}" aria-label="Watch ${name}"><span></span></button>
+        <button class="icon" id="delete-${group.id}" data-do="delete-group" data-id="${group.id}" aria-label="Remove channel ${name}">${ICON_X}</button>
+      </div>
+      ${chips ? `<ul class="chips">${chips}</ul>` : '<p class="help" style="margin-bottom:10px">Add a keyword to start receiving alerts from this channel.</p>'}
+      <form class="row" data-group="${group.id}">
+        <input type="text" id="keyword-${group.id}" placeholder="Add keyword" aria-label="Add keyword to ${name}" autocomplete="off">
+        <button class="quiet">Add</button>
+      </form>
+    </article>`;
+}
+
+function matchHtml(match) {
+  const channel = dialogs.find(d => d.username && d.username.toLowerCase() === match.group_name.toLowerCase());
+  const long = match.message.length > 600 || match.message.split('\n').length > 9;
+  const open = expanded.has(match.id);
+  const actions = [
+    channel && match.message_id ? `<a href="https://t.me/${esc(channel.username)}/${Number(match.message_id)}" target="_blank" rel="noopener noreferrer">Open in Telegram</a>` : '',
+    long ? `<button class="quiet" id="more-${match.id}" data-do="expand" data-id="${match.id}" aria-expanded="${open}">${open ? 'Show less' : 'Show more'}</button>` : '',
+  ].join('');
+  return `
+    <article class="card">
+      <div class="match-meta">
+        <strong>${esc(match.group_name)}</strong>
+        <span class="hit">${esc(match.keyword)}</span>
+        <time datetime="${esc(match.matched_at.replace(' ', 'T'))}">${esc(match.matched_at.slice(0, 16))}</time>
+      </div>
+      <div class="message ${long && !open ? 'long' : ''}">${formatMessage(match.message)}</div>
+      ${actions ? `<div class="match-actions">${actions}</div>` : ''}
+    </article>`;
+}
+
+function renderAll() {
+  $('channel-count').textContent = groups.length || '';
+  render($('groups'), groups.map(groupHtml).join('') ||
+    '<p class="empty"><strong>No channels yet</strong>Type the name of a channel you follow in the field above.</p>');
+
+  const wanted = $('filter').value.trim().toLowerCase();
+  const visible = matches.filter(m => `${m.group_name} ${m.keyword} ${m.message}`.toLowerCase().includes(wanted));
+  $('match-count').textContent = wanted ? `${visible.length} of the last ${matches.length}`
+    : total > matches.length ? `last ${matches.length} of ${total}` : total || '';
+  $('clear').hidden = $('filter').hidden = !total;
+  render($('matches'), visible.map(matchHtml).join('') || (matches.length
+    ? '<p class="empty"><strong>Nothing matches this filter</strong>Try another word.</p>'
+    : '<p class="empty"><strong>No alerts yet</strong>Posts that match your keywords will appear here and in your Telegram.</p>'));
+}
+
+async function refresh() {
+  const [status, newGroups, newMatches] = await Promise.all([
+    api('/status'), api('/groups'), api('/matches?limit=' + SHOWN),
+  ]);
+  const label = status.running ? 'Online' : status.detail || 'Offline';
+  if ($('status').textContent !== label) $('status').textContent = label;
+  $('status').classList.toggle('online', status.running);
+  groups = newGroups;
+  matches = newMatches;
+  total = status.total_matches;
+  if (status.running && !dialogsRequested) loadDialogs();
+  renderAll();
+}
+
+async function poll() {
+  if (!document.hidden) {
+    try {
+      await refresh();
+    } catch {
+      $('status').textContent = 'Cannot reach Promoseek';
+      $('status').classList.remove('online');
+    }
+  }
+  setTimeout(poll, REFRESH);
+}
+
+// CHANNEL SEARCH
 
 async function loadDialogs() {
-  dialogsLoaded = true;
+  dialogsRequested = true;
   try {
-    allDialogs = await api('/api/my-groups');
-  } catch(e) {
-    console.error('Failed to load dialogs', e);
-    setTimeout(function() { dialogsLoaded = false; }, 60000);  // let the status poll try again
-    allDialogs = [];
+    dialogs = await api('/my-groups');
+    renderAll();
+    if (document.activeElement === $('group-input')) showSuggestions();
+  } catch {
+    setTimeout(() => { dialogsRequested = false; }, 60000);  // let the polling try again
   }
 }
 
-var groupInput    = document.getElementById('group-input');
-var suggestionsEl = document.getElementById('suggestions');
+let selected = -1;
 
-groupInput.addEventListener('input', function() {
-  var q = groupInput.value.trim().toLowerCase().replace(/^@/, '');
-  if (!q) { closeSuggestions(); return; }
+function showSuggestions() {
+  const query = $('group-input').value.trim().toLowerCase().replace(/^@/, '');
+  const added = new Set(groups.map(g => g.name.toLowerCase()));
+  const found = query ? dialogs.filter(d =>
+    !added.has((d.username || d.title).toLowerCase()) &&
+    `${d.title} ${d.username || ''}`.toLowerCase().includes(query)).slice(0, 10) : [];
+  selected = -1;
+  $('suggestions').innerHTML = found.map((d, i) =>
+    `<li role="option" id="option-${i}" aria-selected="false" data-name="${esc(d.username || d.title)}">${esc(d.title)}<small>${d.username ? '@' + esc(d.username) : 'Private'}</small></li>`).join('');
+  toggleSuggestions(found.length > 0);
+}
 
-  var filtered = allDialogs.filter(function(d) {
-    return d.title.toLowerCase().includes(q) ||
-           (d.username && d.username.toLowerCase().includes(q));
-  }).slice(0, 10);
+function toggleSuggestions(open) {
+  $('suggestions').hidden = !open;
+  $('group-input').setAttribute('aria-expanded', open);
+  $('group-input').removeAttribute('aria-activedescendant');
+  if (!open) selected = -1;
+}
 
-  if (!filtered.length) { closeSuggestions(); return; }
+function moveSelection(step) {
+  const options = [...$('suggestions').children];
+  if (!options.length || $('suggestions').hidden) return;
+  selected = (selected + step + options.length) % options.length;
+  options.forEach((option, i) => option.setAttribute('aria-selected', i === selected));
+  options[selected].scrollIntoView({ block: 'nearest' });
+  $('group-input').setAttribute('aria-activedescendant', options[selected].id);
+}
 
-  sugIndex = -1;
-  suggestionsEl.innerHTML = filtered.map(function(d, i) {
-    var username = d.username ? ('@' + escHtml(d.username)) : '';
-    return '<div class="suggestion-item" data-idx="' + i + '" data-name="' + escAttr(d.username || d.title) + '">' +
-             '<div>' +
-               '<div class="sug-title">' + escHtml(d.title) + '</div>' +
-               (username ? '<div class="sug-username">' + username + '</div>' : '') +
-             '</div>' +
-             '<span class="sug-type">' + (d.type || 'group') + '</span>' +
-           '</div>';
-  }).join('');
+async function addGroup(name) {
+  name = name.trim().replace(/^@/, '');
+  if (!name) return $('group-input').focus();
+  toggleSuggestions(false);
+  if (!await run(() => api('/groups', 'POST', { name }))) return;
+  $('group-input').value = '';
+  const group = groups.find(g => g.name === name);
+  if (group) $('keyword-' + group.id).focus();
+}
 
-  suggestionsEl.querySelectorAll('.suggestion-item').forEach(function(el) {
-    el.addEventListener('click', function() {
-      selectSuggestion(el.dataset.name);
-    });
-  });
-
-  suggestionsEl.classList.add('open');
+$('group-input').addEventListener('input', showSuggestions);
+$('group-input').addEventListener('keydown', event => {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    moveSelection(event.key === 'ArrowDown' ? 1 : selected < 0 ? 0 : -1);
+  } else if (event.key === 'Escape') {
+    toggleSuggestions(false);
+  }
+});
+$('add-group').addEventListener('submit', event => {
+  event.preventDefault();
+  const option = $('suggestions').children[selected];
+  addGroup(option ? option.dataset.name : $('group-input').value);
+});
+$('suggestions').addEventListener('click', event => {
+  const option = event.target.closest('li');
+  if (option) addGroup(option.dataset.name);
+});
+document.addEventListener('click', event => {
+  if (!$('add-group').contains(event.target)) toggleSuggestions(false);
 });
 
-groupInput.addEventListener('keydown', function(e) {
-  var items = suggestionsEl.querySelectorAll('.suggestion-item');
-  if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    sugIndex = Math.min(sugIndex + 1, items.length - 1);
-    items.forEach(function(el, i) { el.classList.toggle('highlighted', i === sugIndex); });
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault();
-    sugIndex = Math.max(sugIndex - 1, -1);
-    items.forEach(function(el, i) { el.classList.toggle('highlighted', i === sugIndex); });
-  } else if (e.key === 'Enter') {
-    if (sugIndex >= 0 && items[sugIndex]) {
-      selectSuggestion(items[sugIndex].dataset.name);
-    } else {
-      addGroupManual();
+// ACTIONS
+
+async function restoreKeyword(group, keyword) {
+  await api(`/groups/${group.id}/keywords`, 'POST', { keyword: keyword.keyword });
+  if (keyword.active) return;
+  const current = (await api('/groups')).find(g => g.id === group.id);
+  const restored = current.keywords.find(k => k.keyword === keyword.keyword);
+  await api('/keywords/' + restored.id, 'PATCH', { active: false });
+}
+
+const actions = {
+  'toggle-group': group => run(() => api('/groups/' + group.id, 'PATCH', { active: !group.active })),
+  'delete-group': group => {
+    const count = group.keywords.length;
+    if (confirm(`Remove ${group.name}${count ? ` and its ${count} keyword${count > 1 ? 's' : ''}` : ''}? Past alerts are kept.`)) {
+      run(() => api('/groups/' + group.id, 'DELETE'));
     }
-  } else if (e.key === 'Escape') {
-    closeSuggestions();
+  },
+  'toggle-keyword': (group, keyword) => run(() => api('/keywords/' + keyword.id, 'PATCH', { active: !keyword.active })),
+  'delete-keyword': async (group, keyword) => {
+    if (await run(() => api('/keywords/' + keyword.id, 'DELETE'))) {
+      toast(`Removed "${keyword.keyword}"`, () => restoreKeyword(group, keyword));
+    }
+  },
+};
+
+$('groups').addEventListener('click', event => {
+  const button = event.target.closest('[data-do]');
+  if (!button) return;
+  const id = Number(button.dataset.id);
+  const byKeyword = button.dataset.do.endsWith('keyword');
+  const group = groups.find(g => byKeyword ? g.keywords.some(k => k.id === id) : g.id === id);
+  if (group) actions[button.dataset.do](group, group.keywords.find(k => k.id === id));
+});
+
+$('groups').addEventListener('submit', async event => {
+  event.preventDefault();
+  const id = event.target.dataset.group;
+  const keyword = $('keyword-' + id).value;
+  if (!keyword.trim()) return $('keyword-' + id).focus();
+  if (await run(() => api(`/groups/${id}/keywords`, 'POST', { keyword }))) {
+    $('keyword-' + id).value = '';
+    $('keyword-' + id).focus();
   }
 });
 
-document.addEventListener('click', function(e) {
-  if (!document.getElementById('add-form').contains(e.target)) closeSuggestions();
+$('matches').addEventListener('click', event => {
+  const button = event.target.closest('[data-do="expand"]');
+  if (!button) return;
+  const id = Number(button.dataset.id);
+  if (!expanded.delete(id)) expanded.add(id);
+  renderAll();
 });
 
-function closeSuggestions() {
-  suggestionsEl.classList.remove('open');
-  suggestionsEl.innerHTML = '';
-  sugIndex = -1;
-}
-
-async function selectSuggestion(name) {
-  closeSuggestions();
-  groupInput.value = '';
-  try {
-    await api('/api/groups', 'POST', { name: name });
-    await loadGroups();
-    await refreshStatus();
-  } catch(e) { alert(e.message); }
-}
-
-async function addGroupManual() {
-  var name = groupInput.value.trim().replace(/^@/, '');
-  if (!name) return;
-  closeSuggestions();
-  groupInput.value = '';
-  try {
-    await api('/api/groups', 'POST', { name: name });
-    await loadGroups();
-    await refreshStatus();
-  } catch(e) { alert(e.message); }
-}
-
-// GROUPS
-async function loadGroups() {
-  var groups = await api('/api/groups');
-  var el = document.getElementById('groups-list');
-
-  if (!groups.length) {
-    el.innerHTML = '<div class="empty"><div class="empty-icon">&#128101;</div><p>No groups yet.<br>Search and select a group above.</p></div>';
-    return;
+$('filter').addEventListener('input', renderAll);
+$('clear').addEventListener('click', () => {
+  if (confirm(`Delete all ${total} alerts from the history? This cannot be undone.`)) {
+    run(() => api('/matches', 'DELETE'));
   }
+});
 
-  el.innerHTML = groups.map(function(g) {
-    var kws = g.keywords.length
-      ? g.keywords.map(function(k) {
-          return '<span class="kw-chip ' + (k.active ? '' : 'inactive') + '">' +
-            '<span class="kw-toggle ' + (k.active ? 'on' : '') + '" onclick="toggleKeyword(' + k.id + ',' + k.active + ')"></span>' +
-            escHtml(k.keyword) +
-            '<span class="kw-del" onclick="deleteKeyword(' + k.id + ')">x</span>' +
-          '</span>';
-        }).join('')
-      : '<span style="color:var(--muted);font-size:11px;">No keywords yet</span>';
-
-    return '<div class="group-card ' + (g.active ? '' : 'inactive') + '">' +
-        '<div class="group-card-header">' +
-          '<div class="group-name">@' + escHtml(g.name) + '</div>' +
-          '<div class="group-actions">' +
-            '<span class="toggle ' + (g.active ? 'on' : '') + '" onclick="toggleGroup(' + g.id + ',' + g.active + ')"></span>' +
-            '<button class="btn-danger" onclick="deleteGroup(' + g.id + ')">x</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="keywords-area">' +
-          '<div class="kw-add">' +
-            '<input type="text" id="kw-input-' + g.id + '" placeholder="add keyword... (-word excludes)" onkeydown="if(event.key===\'Enter\') addKeyword(' + g.id + ')" />' +
-            '<button class="btn-primary" onclick="addKeyword(' + g.id + ')" style="padding:7px 12px;">+</button>' +
-          '</div>' +
-          '<div class="kw-list">' + kws + '</div>' +
-        '</div>' +
-      '</div>';
-  }).join('');
-}
-
-async function toggleGroup(id, current) {
-  await api('/api/groups/' + id, 'PATCH', { active: !current });
-  await loadGroups(); await refreshStatus();
-}
-
-async function deleteGroup(id) {
-  if (!confirm('Remove this group and all its keywords?')) return;
-  await api('/api/groups/' + id, 'DELETE');
-  await loadGroups(); await refreshStatus();
-}
-
-// KEYWORDS
-async function addKeyword(groupId) {
-  var input   = document.getElementById('kw-input-' + groupId);
-  var keyword = input.value.trim();
-  if (!keyword) return;
-  try {
-    await api('/api/groups/' + groupId + '/keywords', 'POST', { keyword: keyword });
-    input.value = '';
-    await loadGroups(); await refreshStatus();
-  } catch(e) { alert(e.message); }
-}
-
-async function toggleKeyword(id, current) {
-  await api('/api/keywords/' + id, 'PATCH', { active: !current });
-  await loadGroups(); await refreshStatus();
-}
-
-async function deleteKeyword(id) {
-  await api('/api/keywords/' + id, 'DELETE');
-  await loadGroups(); await refreshStatus();
-}
-
-// MATCHES
-async function loadMatches() {
-  var matches = await api('/api/matches?limit=100');
-  var el = document.getElementById('matches-list');
-
-  if (!matches.length) {
-    el.innerHTML = '<div class="empty"><div class="empty-icon">&#128269;</div><p>No matches yet.<br>Matches appear here when keywords are detected.</p></div>';
-    return;
-  }
-
-  el.innerHTML = matches.map(function(m) {
-    return '<div class="match-card">' +
-      '<div class="match-meta">' +
-        '<span class="match-kw">' + escHtml(m.keyword) + '</span>' +
-        '<span class="match-group">@' + escHtml(m.group_name) + '</span>' +
-        '<span class="match-sender">' + escHtml(m.sender || '') + '</span>' +
-        '<span class="match-time">' + escHtml(m.matched_at) + '</span>' +
-      '</div>' +
-      '<div class="match-text">' + escHtml(m.message) + '</div>' +
-    '</div>';
-  }).join('');
-}
-
-async function clearMatches() {
-  if (!confirm('Clear all match history?')) return;
-  await api('/api/matches', 'DELETE');
-  await loadMatches(); await refreshStatus();
-}
-
-// UTILS
-function escHtml(str) {
-  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-function escAttr(str) {
-  return String(str).replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-}
-
-// INIT
-async function refresh() {
-	  var active = document.activeElement;
-	  var isTyping = active && active.tagName === 'INPUT' && active.id !== 'group-input';
-	  await refreshStatus();
-	  if (!isTyping) await loadGroups();
-	  await loadMatches();
-}
-
-refresh();
-setInterval(refresh, 5000);
+poll();
 </script>
 </body>
 </html>

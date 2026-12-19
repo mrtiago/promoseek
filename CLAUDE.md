@@ -30,7 +30,7 @@ Flow: `MonitorManager.handle_message` receives every new message of the account,
 ## Constraints
 
 - `matching.py` must stay free of Telegram and database imports. Keyword and text are split into runs of letters and digits and compared as a contiguous sequence. Line breaks and spaced dashes separate sequences, and `-word` excludes. Loosening these rules creates false alerts, the main complaint to avoid, so add real posts as test cases for any change.
-- Channel messages are untrusted. Everything placed in `innerHTML` in `templates/index.html` must go through `escHtml` or `escAttr`.
+- Channel messages are untrusted. Everything placed in `innerHTML` in `templates/index.html` must go through `esc` or `formatMessage`.
 - Without `PROMOSEEK_PASSWORD`, the middleware in `app.py` accepts only `localhost` or IP addresses as Host, which blocks DNS rebinding. `/metrics` is always open and must expose only connection state.
 - Existing installs upgrade in place: keep the session and database file names and the table layout compatible.
 - `tests/test_app.py` sets environment variables before importing `app`, because settings load at import time.
