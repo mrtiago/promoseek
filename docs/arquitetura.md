@@ -1,47 +1,32 @@
 # Arquitetura
 
 ```
-canais do Telegram -> cliente "user" (sua conta) -> handle_message -> SQLite
-                                                          |
-                                                          +-> cliente "bot" -> seu privado
-navegador -> FastAPI :8888 -> SQLite
+canais do Telegram -> cliente "user" (sua conta) -> matching -> SQLite
+                                                        |
+                                                        +-> cliente "bot" -> seu privado
+navegador -> FastAPI -> SQLite
 Prometheus (opcional) -> /metrics
 ```
 
-Um único processo Python 3.13 (uvicorn) reúne FastAPI 0.137 e dois clientes Telethon 1.44.
+Um único processo Python reúne a página e os dois clientes do Telegram (Telethon).
 
-## Como uma mensagem vira aviso
-
-1. O cliente `user` recebe toda mensagem nova dos canais em que a conta está.
-2. O nome cadastrado é comparado com o username ou o título do canal.
-3. Cada palavra-chave ativa é procurada por `matching.py`, que ignora maiúsculas, acentos, espaços e pontuação.
-4. Havendo match, grava em `matches` e envia o texto (até 800 caracteres) com o link.
-
-Mensagens editadas não são analisadas.
-
-## Banco (`monitor.db`, SQLite)
-
-- `groups`: canais e se estão ativos
-- `keywords`: palavras de cada canal
-- `matches`: histórico de avisos
-- `config`: vazia, sem uso no código atual
-
-## API
-
-| Rota | Função |
+| Arquivo | Responsabilidade |
 |---|---|
-| `GET /` | interface |
-| `GET, POST /api/groups` | listar, criar |
-| `PATCH, DELETE /api/groups/{id}` | ativar, remover |
-| `POST /api/groups/{id}/keywords` | criar palavra |
-| `PATCH, DELETE /api/keywords/{id}` | ativar, remover |
-| `GET, DELETE /api/matches` | histórico, limpar tudo |
-| `GET /api/my-groups` | canais da conta |
-| `GET /api/status` | conexão real e contadores |
-| `GET /metrics` | `promoseek_telegram_connected` para o Prometheus |
+| `app.py` | página, API e senha |
+| `monitor.py` | conexão com o Telegram, reconexão e avisos |
+| `matching.py` | decide se uma mensagem casa com uma palavra-chave |
+| `db.py` | banco SQLite |
+| `config.py` | leitura do `.env` e das variáveis de ambiente |
+| `login.py` | primeiro login e mensagem de teste |
 
-## Proteção contra queda
+## Decisões
 
-- Reconexão sem limite de tentativas, a cada 5 s.
-- Watchdog: 5 minutos sem conexão encerram o processo e o systemd o reinicia.
-- `/metrics` permite criar um alerta externo quando a conexão cair.
+- **Duas identidades.** Bots não leem canais de terceiros, então a leitura usa a conta da pessoa. O aviso sai pelo bot.
+- **A página abre mesmo sem o Telegram.** A conexão acontece em segundo plano e o motivo de uma falha aparece no topo.
+- **Queda de conexão.** O Telethon tenta reconectar sem limite. Depois de 5 minutos fora do ar, o processo encerra com erro para o systemd ou o Docker reiniciar.
+- **`/metrics` não pede senha.** Ela só informa se os clientes estão conectados.
+
+## Limitações
+
+- Mensagens editadas não são analisadas.
+- Mensagens publicadas enquanto o Promoseek está desligado podem não gerar aviso.

@@ -1,0 +1,16 @@
+services:
+  promoseek:
+    build: .
+    env_file: .env
+    environment:
+      PROMOSEEK_DATA_DIR: /data
+    volumes:
+      - data:/data
+    ports:
+      # Só este computador. Para abrir na rede local, defina PROMOSEEK_PASSWORD
+      # e troque por "8888:8888".
+      - "127.0.0.1:8888:8888"
+    restart: unless-stopped
+
+volumes:
+  data:

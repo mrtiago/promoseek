@@ -300,7 +300,7 @@ async function refreshStatus() {
   try {
     var s = await api('/api/status');
     document.getElementById('status-dot').className = 'dot ' + (s.running ? 'online' : '');
-    document.getElementById('status-text').textContent = s.running ? 'Online' : 'Offline';
+    document.getElementById('status-text').textContent = s.running ? 'Online' : (s.detail || 'Offline');
     document.getElementById('stat-groups').textContent   = s.active_groups;
     document.getElementById('stat-keywords').textContent = s.active_keywords;
     document.getElementById('stat-matches').textContent  = s.total_matches;
@@ -440,7 +440,7 @@ async function loadGroups() {
         '</div>' +
         '<div class="keywords-area">' +
           '<div class="kw-add">' +
-            '<input type="text" id="kw-input-' + g.id + '" placeholder="add keyword..." onkeydown="if(event.key===\'Enter\') addKeyword(' + g.id + ')" />' +
+            '<input type="text" id="kw-input-' + g.id + '" placeholder="add keyword... (-word excludes)" onkeydown="if(event.key===\'Enter\') addKeyword(' + g.id + ')" />' +
             '<button class="btn-primary" onclick="addKeyword(' + g.id + ')" style="padding:7px 12px;">+</button>' +
           '</div>' +
           '<div class="kw-list">' + kws + '</div>' +

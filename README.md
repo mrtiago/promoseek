@@ -2,41 +2,82 @@
 
 Monitor pessoal de promoções no Telegram. Ele lê os canais em que a sua conta está inscrita, procura palavras-chave em cada mensagem nova e avisa no seu privado por um bot. Canais e palavras são configurados em uma página web.
 
-## Segurança: leia antes de instalar
+Cada pessoa roda a sua própria cópia, com a própria conta e o próprio bot.
 
-- **A interface não tem login.** Use só em rede local confiável e nunca exponha a porta na internet.
-- Os arquivos `*.session` dão acesso à sua conta do Telegram. Trate-os como senha.
-- Credenciais entram por variáveis de ambiente. Não as escreva no código.
+## Antes de instalar
 
-## Instalação (Debian)
+Você precisa de três coisas do Telegram:
 
-1. Crie `/opt/telegram-monitor` e copie `app.py`, `matching.py`, `templates/` e `requirements.txt`.
-2. Crie o ambiente: `python3 -m venv venv && venv/bin/pip install -r requirements.txt`.
-3. Copie `deploy/telegram-monitor.service.example` para `/etc/systemd/system/telegram-monitor.service`, restrinja com `chmod 600` e preencha:
-   - `TG_API_ID` e `TG_API_HASH`: https://my.telegram.org
-   - `TG_BOT_TOKEN`: `@BotFather`
-   - `TG_CHAT_ID`: seu id numérico no Telegram
-4. Mande uma mensagem qualquer para o seu bot. Sem isso ele não consegue escrever para você.
-5. Faça o primeiro login à mão, porque o Telegram pede telefone e código: exporte as quatro variáveis e rode `venv/bin/uvicorn app:app --port 8888`.
-6. Encerre e ative o serviço: `systemctl enable --now telegram-monitor`.
+1. **API ID e API hash**: entre em https://my.telegram.org e abra "API development tools".
+2. **Um bot**: converse com o `@BotFather`, use `/newbot` e guarde o token. Depois abra o seu bot e aperte **Start**, senão ele não consegue escrever para você.
+3. **Seu id numérico**: o `@userinfobot` informa.
 
-Não use a mesma sessão em duas máquinas ao mesmo tempo: o Telegram pode invalidá-la.
-
-## Como a busca funciona
-
-Maiúsculas, acentos, espaços e pontuação são ignorados, mas a ordem dos termos importa. `5060ti 16` encontra "RTX 5060 Ti 16GB" e "5060TI, 16 GB", e não encontra "5060 Ti 8GB".
-
-Os termos precisam estar em sequência: "5060 Ti Infinity 16GB" não é encontrado por `5060ti 16`.
-
-Para reduzir avisos errados:
-
-- Termos separados por quebra de linha ou por travessão não são juntados: `vader 5` não encontra "Darth Vader - 5 anos de garantia".
-- Uma palavra com `-` na frente exclui: `5060ti 16 -radeon` ignora anúncios que citam Radeon.
-
-## Testes
+## Instalar com Docker
 
 ```
+git clone https://github.com/mrtiago/promoseek.git
+cd promoseek
+cp .env.example .env
+```
+
+Preencha o `.env`, faça o login (o Telegram pede telefone e código) e inicie:
+
+```
+docker compose run --rm promoseek python login.py
+docker compose up -d
+```
+
+Abra http://localhost:8888.
+
+## Instalar sem Docker
+
+Precisa de Python 3.11 ou mais novo.
+
+```
+python -m venv venv
+venv/bin/pip install -r requirements.txt
+cp .env.example .env
+venv/bin/python login.py
+venv/bin/uvicorn app:app --port 8888
+```
+
+No Windows, troque `venv/bin/` por `venv\Scripts\`.
+
+Para rodar como serviço no Linux, crie um usuário `promoseek`, instale em `/opt/promoseek` com esse usuário como dono e copie `deploy/promoseek.service` para `/etc/systemd/system/`.
+
+## Usar
+
+1. Digite o nome de um canal em que você já está inscrito e selecione na lista.
+2. Adicione palavras-chave a ele.
+
+Se a página não ficar "Online", ela mostra o motivo no topo.
+
+### Como a busca funciona
+
+Maiúsculas, acentos, espaços e pontuação são ignorados, mas a ordem dos termos importa.
+
+| Palavra-chave | Encontra | Não encontra |
+|---|---|---|
+| `5060ti 16` | "RTX 5060 Ti 16GB", "5060TI, 16 GB" | "5060 Ti 8GB", "5060 Ti Infinity 16GB" |
+| `5060ti 16 -radeon` | o mesmo, menos anúncios que citam Radeon | |
+| `vader 5` | "Vader 5 Pro" | "Darth Vader - 5 anos de garantia" |
+
+## Segurança
+
+- Por padrão a página só abre no próprio computador. Antes de abrir na rede local, defina `PROMOSEEK_PASSWORD`. Não exponha na internet sem HTTPS.
+- Os arquivos `*.session` dão acesso à sua conta do Telegram. Trate-os como senha, assim como o `.env`.
+- Não use a mesma sessão em duas máquinas ao mesmo tempo: o Telegram pode invalidá-la.
+- O Promoseek usa a sua conta pessoal pela API do Telegram. Leia os [termos da API](https://core.telegram.org/api/terms).
+
+## Desenvolver
+
+```
+pip install -r requirements-dev.txt
 python -m unittest -v
 ```
 
-Veja também [docs/arquitetura.md](docs/arquitetura.md).
+Os testes não acessam o Telegram. Veja [docs/arquitetura.md](docs/arquitetura.md).
+
+## Licença
+
+[MIT](LICENSE)
