@@ -30,7 +30,7 @@ def settings(**changes):
 class ApiTest(unittest.TestCase):
     def setUp(self):
         web.settings.db_path.unlink(missing_ok=True)
-        self.client = TestClient(web.app)
+        self.client = TestClient(web.app, base_url="http://localhost")
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
 
@@ -73,6 +73,13 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(self.client.get("/metrics").status_code, 200)
 
 
+    def test_without_password_refuses_domain_names(self):
+        for host, code in (("localhost:8888", 200), ("10.1.2.3:8888", 200), ("[::1]:8888", 200),
+                           ("evil.example:8888", 403), ("127.0.0.1.evil.example", 403), ("", 403)):
+            with self.subTest(host):
+                self.assertEqual(self.client.get("/api/groups", headers={"Host": host}).status_code, code)
+
+
 class DatabaseTest(unittest.TestCase):
     def test_upgrades_old_database_and_drops_orphans(self):
         path = Path(_tmp.name) / "old.db"
@@ -101,8 +108,7 @@ class MonitorTest(unittest.IsolatedAsyncioTestCase):
     def event(self, text, username="canal"):
         chat = SimpleNamespace(username=username, title="Canal", id=77)
         return SimpleNamespace(message=SimpleNamespace(text=text, id=5), is_channel=True,
-                               get_chat=AsyncMock(return_value=chat),
-                               get_sender=AsyncMock(return_value=chat))
+                               get_chat=AsyncMock(return_value=chat), sender=chat)
 
     async def test_notifies_and_records(self):
         self.manager.bot_client = AsyncMock()
@@ -121,13 +127,41 @@ class MonitorTest(unittest.IsolatedAsyncioTestCase):
             await self.manager.start()
             await asyncio.wait_for(self.manager.tasks[0], 5)
 
-    async def test_retries_until_login_and_network_are_ready(self):
-        connect = AsyncMock(side_effect=[OSError("offline"), False, True])
+    async def test_retries_until_network_is_ready(self):
+        connect = AsyncMock(side_effect=[OSError("offline"), TimeoutError(), True])
         with self.assertLogs("monitor", "WARNING"):
             await self.start_with(connect)
         self.assertEqual(connect.await_count, 3)
         self.assertTrue(self.manager.running)
         await self.manager.stop()
+
+    async def test_missing_login_stops_without_touching_the_session(self):
+        connect = AsyncMock(return_value=False)
+        with self.assertLogs("monitor", "ERROR"):
+            await self.start_with(connect)
+        self.assertEqual(connect.await_count, 1)
+        self.assertIn("login.py", self.manager.detail)
+
+    async def test_unreachable_telegram_is_reported(self):
+        attempts = []
+
+        async def connect():
+            attempts.append(self.manager.detail)
+            if len(attempts) == 1:
+                await asyncio.sleep(60)
+            return True
+
+        with patch.object(telegram, "CONNECT_TIMEOUT", 0.05), self.assertLogs("monitor", "WARNING"):
+            await self.start_with(connect)
+        self.assertEqual(attempts[1], "Could not reach Telegram")
+        await self.manager.stop()
+
+    async def test_failing_disconnect_does_not_stop_retries(self):
+        self.manager.user_client = AsyncMock()
+        self.manager.user_client.disconnect.side_effect = sqlite3.OperationalError("database is locked")
+        with self.assertLogs("monitor", "ERROR"):
+            await self.start_with(AsyncMock(side_effect=[OSError(), True]))
+        self.assertTrue(self.manager.running)
 
     async def test_bad_credentials_stop_with_explanation(self):
         connect = AsyncMock(side_effect=errors.AccessTokenInvalidError(None))

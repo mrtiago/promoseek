@@ -1,6 +1,7 @@
 """Settings, read from environment variables or from a .env file next to the code."""
 
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -50,6 +51,8 @@ def _integer(name: str) -> int:
 
 def load_settings() -> Settings:
     load_dotenv(APP_DIR / ".env")
+    if hasattr(time, "tzset"):  # apply TZ from .env; not available on Windows
+        time.tzset()
     return Settings(
         api_id=_integer("TG_API_ID"),
         api_hash=os.environ.get("TG_API_HASH", "").strip(),

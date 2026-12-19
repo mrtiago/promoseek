@@ -2,11 +2,13 @@
 """Promoseek: web page and API."""
 
 import base64
+import ipaddress
 import logging
 import os
 import secrets
 import sqlite3
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
@@ -67,11 +69,25 @@ def _authorized(header: str) -> bool:
     return secrets.compare_digest(password, settings.password.encode())
 
 
+def _local_host(header: str) -> bool:
+    """True for localhost or a plain IP address, which a malicious domain cannot fake."""
+    try:
+        host = urlsplit(f"//{header}").hostname or ""
+        return host == "localhost" or bool(ipaddress.ip_address(host))
+    except ValueError:
+        return False
+
+
 @app.middleware("http")
-async def require_password(request: Request, call_next):
+async def protect(request: Request, call_next):
     # /metrics stays open for Prometheus and only says whether Telegram is connected.
-    if settings.password and request.url.path != "/metrics":
-        if not _authorized(request.headers.get("authorization", "")):
+    if request.scope["path"] != "/metrics":
+        if not settings.password:
+            # Without a password, a website could point its own domain at this
+            # machine and read the API through the browser (DNS rebinding).
+            if not _local_host(request.headers.get("host", "")):
+                return Response("Set PROMOSEEK_PASSWORD to open this page through a domain name.", 403)
+        elif not _authorized(request.headers.get("authorization", "")):
             return Response("Password required.", 401,
                             {"WWW-Authenticate": 'Basic realm="Promoseek", charset="UTF-8"'})
     return await call_next(request)

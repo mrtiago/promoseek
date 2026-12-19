@@ -18,6 +18,7 @@ Você precisa de três coisas do Telegram:
 git clone https://github.com/mrtiago/promoseek.git
 cd promoseek
 cp .env.example .env
+chmod 600 .env
 ```
 
 Preencha o `.env`, faça o login (o Telegram pede telefone e código) e inicie:
@@ -37,11 +38,12 @@ Precisa de Python 3.11 ou mais novo.
 python -m venv venv
 venv/bin/pip install -r requirements.txt
 cp .env.example .env
+chmod 600 .env
 venv/bin/python login.py
 venv/bin/uvicorn app:app --port 8888
 ```
 
-No Windows, troque `venv/bin/` por `venv\Scripts\`.
+No Windows, pule o `chmod` e troque `venv/bin/` por `venv\Scripts\`.
 
 Para rodar como serviço no Linux, crie um usuário `promoseek`, instale em `/opt/promoseek` com esse usuário como dono e copie `deploy/promoseek.service` para `/etc/systemd/system/`.
 
@@ -50,7 +52,7 @@ Para rodar como serviço no Linux, crie um usuário `promoseek`, instale em `/op
 1. Digite o nome de um canal em que você já está inscrito e selecione na lista.
 2. Adicione palavras-chave a ele.
 
-Se a página não ficar "Online", ela mostra o motivo no topo.
+Se a página não ficar "Online", ela mostra o motivo no topo. Se pedir um novo login, pare o Promoseek antes de rodar o `login.py`.
 
 ### Como a busca funciona
 
@@ -64,7 +66,7 @@ Maiúsculas, acentos, espaços e pontuação são ignorados, mas a ordem dos ter
 
 ## Segurança
 
-- Por padrão a página só abre no próprio computador. Antes de abrir na rede local, defina `PROMOSEEK_PASSWORD`. Não exponha na internet sem HTTPS.
+- Por padrão a página só abre no próprio computador. Antes de abrir na rede local, defina `PROMOSEEK_PASSWORD`. Sem senha, ela só responde por IP ou `localhost`, não por nome de domínio. Não exponha na internet sem HTTPS.
 - Os arquivos `*.session` dão acesso à sua conta do Telegram. Trate-os como senha, assim como o `.env`.
 - Não use a mesma sessão em duas máquinas ao mesmo tempo: o Telegram pode invalidá-la.
 - O Promoseek usa a sua conta pessoal pela API do Telegram. Leia os [termos da API](https://core.telegram.org/api/terms).

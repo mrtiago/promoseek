@@ -14,6 +14,7 @@ from matching import matches
 WATCHDOG_INTERVAL = 30      # seconds between checks
 WATCHDOG_MAX_OFFLINE = 300  # seconds offline before exiting, so the supervisor restarts us
 RETRY_DELAY = 30            # seconds between startup attempts
+CONNECT_TIMEOUT = 60        # Telethon retries forever, so give up and report the reason
 
 log = logging.getLogger(__name__)
 
@@ -61,13 +62,19 @@ class MonitorManager:
         while True:
             delay = RETRY_DELAY
             try:
-                if await self._connect():
+                if await asyncio.wait_for(self._connect(), CONNECT_TIMEOUT):
                     self.running = True
                     self.detail = ""
                     self.tasks.append(asyncio.create_task(self._watchdog()))
                     log.info("Telethon monitor started.")
                     return
-                self.detail = "Telegram login needed: run login.py"
+                # No retry: reopening the session file would disturb login.py.
+                self.detail = "Telegram login needed: stop Promoseek, run login.py and start it again"
+                log.error(self.detail)
+                await self._disconnect()
+                return
+            except TimeoutError:
+                self.detail = "Could not reach Telegram"
             except (errors.ApiIdInvalidError, errors.AccessTokenInvalidError,
                     errors.AccessTokenExpiredError) as e:
                 self.detail = f"Telegram rejected the credentials ({type(e).__name__})"
@@ -87,7 +94,11 @@ class MonitorManager:
     async def _connect(self) -> bool:
         self.user_client = build_client(self.settings.user_session, self.settings)
         await self.user_client.connect()
-        if not await self.user_client.is_user_authorized():
+        # Not is_user_authorized(): it also says "no" on temporary Telegram errors.
+        try:
+            if await self.user_client.get_me() is None:
+                return False
+        except errors.AuthKeyError:
             return False
         self.bot_client = build_client(self.settings.bot_session, self.settings)
         await self.bot_client.start(bot_token=self.settings.bot_token)
@@ -125,7 +136,7 @@ class MonitorManager:
         title = getattr(chat, "title", None) or username
 
         for group_name, found in self._find_matches(username, title, text):
-            sender = await event.get_sender()
+            sender = event.sender  # cached: a network request here could fail and lose the match
             sender_username = getattr(sender, "username", None)
             sender_name = (f"@{sender_username}" if sender_username
                            else getattr(sender, "first_name", None) or title or "Unknown")
@@ -171,7 +182,10 @@ class MonitorManager:
         self.running = False
         for client in (self.user_client, self.bot_client):
             if client:
-                await client.disconnect()
+                try:
+                    await client.disconnect()
+                except Exception:
+                    log.exception("Failed to disconnect")
 
     async def stop(self):
         for task in self.tasks:

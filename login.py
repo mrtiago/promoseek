@@ -8,8 +8,14 @@ your two-step verification password. They go straight to Telegram and are not st
 import asyncio
 import os
 
+from telethon import errors
+
 from config import load_settings
 from monitor import build_client
+
+
+def ask_phone() -> str:
+    return input("Phone number, with country code (+55...): ")
 
 
 async def main():
@@ -22,7 +28,14 @@ async def main():
 
     print("Step 1 of 2: your account, used to read the channels.")
     user = build_client(settings.user_session, settings)
-    await user.start(phone=lambda: input("Phone number, with country code (+55...): "))
+    try:
+        await user.start(phone=ask_phone)
+    except errors.AuthKeyError:
+        print("Telegram invalidated the saved session. Logging in again.")
+        await user.disconnect()
+        user.session.delete()
+        user = build_client(settings.user_session, settings)
+        await user.start(phone=ask_phone)
     me = await user.get_me()
     await user.disconnect()
     print(f"Logged in as {me.first_name}.")

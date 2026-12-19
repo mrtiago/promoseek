@@ -301,6 +301,7 @@ async function refreshStatus() {
     var s = await api('/api/status');
     document.getElementById('status-dot').className = 'dot ' + (s.running ? 'online' : '');
     document.getElementById('status-text').textContent = s.running ? 'Online' : (s.detail || 'Offline');
+    if (s.running && !dialogsLoaded) loadDialogs();
     document.getElementById('stat-groups').textContent   = s.active_groups;
     document.getElementById('stat-keywords').textContent = s.active_keywords;
     document.getElementById('stat-matches').textContent  = s.total_matches;
@@ -309,12 +310,13 @@ async function refreshStatus() {
 
 // AUTOCOMPLETE
 var allDialogs = [];
+var dialogsLoaded = false;
 var sugIndex   = -1;
 
 async function loadDialogs() {
   try {
     allDialogs = await api('/api/my-groups');
-    console.log('Loaded', allDialogs.length, 'dialogs');
+    dialogsLoaded = true;
   } catch(e) {
     console.error('Failed to load dialogs', e);
     allDialogs = [];
@@ -528,7 +530,6 @@ async function refresh() {
 	  await loadMatches();
 }
 
-loadDialogs();
 refresh();
 setInterval(refresh, 5000);
 </script>
