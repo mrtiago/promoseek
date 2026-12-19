@@ -28,6 +28,11 @@ Maiúsculas, acentos, espaços e pontuação são ignorados, mas a ordem dos ter
 
 Os termos precisam estar em sequência: "5060 Ti Infinity 16GB" não é encontrado por `5060ti 16`.
 
+Para reduzir avisos errados:
+
+- Termos separados por quebra de linha ou por travessão não são juntados: `vader 5` não encontra "Darth Vader - 5 anos de garantia".
+- Uma palavra com `-` na frente exclui: `5060ti 16 -radeon` ignora anúncios que citam Radeon.
+
 ## Testes
 
 ```

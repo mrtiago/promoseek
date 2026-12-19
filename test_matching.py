@@ -40,6 +40,19 @@ class MatchingTest(unittest.TestCase):
     def test_keeps_old_substring_behaviour(self):
         self.assertTrue(matches("note", "Notebook gamer"))
 
+    def test_does_not_join_unrelated_parts(self):
+        self.assertFalse(matches("vader 5", "Cafeteira Darth Vader - 5 anos de garantia"))
+        self.assertFalse(matches("vader 5", "Caneca Darth Vader\n5 unidades"))
+
+    def test_excluded_words(self):
+        comparison = "Radeon RX 9060 XT 16GB, desempenho de RTX 5060 Ti 16GB"
+        self.assertTrue(matches("5060ti 16", comparison))
+        self.assertFalse(matches("5060ti 16 -radeon", comparison))
+        self.assertTrue(matches("5060ti 16 -radeon", "GeForce RTX 5060 Ti 16GB"))
+        self.assertFalse(matches("5060 -ti", "RTX 5060 Ti"))
+        self.assertTrue(matches("5060 -ti", "RTX 5060 em oferta, latitude"))
+        self.assertFalse(matches("-radeon", "GeForce"))
+
     def test_empty_keyword_never_matches(self):
         self.assertFalse(matches("  ", "qualquer texto"))
         self.assertFalse(matches("🔥", "qualquer texto"))
