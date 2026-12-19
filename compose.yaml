@@ -7,8 +7,8 @@ services:
     volumes:
       - data:/data
     ports:
-      # Só este computador. Para abrir na rede local, defina PROMOSEEK_PASSWORD
-      # e troque por "8888:8888".
+      # This computer only. To open it to your network, set PROMOSEEK_PASSWORD
+      # and change this to "8888:8888".
       - "127.0.0.1:8888:8888"
     restart: unless-stopped
 

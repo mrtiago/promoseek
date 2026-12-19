@@ -37,4 +37,4 @@ Flow: `MonitorManager.handle_message` receives every new message of the account,
 
 ## Conventions
 
-Code, comments and UI text are in English. README, docs and commit messages are in Brazilian Portuguese. `privado/` is ignored by git and holds the maintainer's own notes: never copy its content into tracked files.
+Code, comments and UI text are in English. `README.md`, docs and commit messages are in Brazilian Portuguese. `README.en.md` is the English version of `README.md`: change both together. `privado/` is ignored by git and holds the maintainer's own notes: never copy its content into tracked files.

@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 User=promoseek
 WorkingDirectory=/opt/promoseek
-# A configuração fica em /opt/promoseek/.env
+# Settings are in /opt/promoseek/.env
 ExecStart=/opt/promoseek/venv/bin/uvicorn app:app --host 127.0.0.1 --port 8888
 Restart=on-failure
 RestartSec=15s
