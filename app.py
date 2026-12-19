@@ -15,6 +15,8 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from telethon import TelegramClient, events
 
+from matching import matches
+
 # CONFIGURATION
 API_ID     = int(os.environ.get("TG_API_ID", "0"))
 API_HASH   = os.environ.get("TG_API_HASH", "")
@@ -147,7 +149,7 @@ class MonitorManager:
                 (group["id"],)
             ).fetchall()
 
-            matched = [kw["keyword"] for kw in keywords if kw["keyword"].lower() in text.lower()]
+            matched = [kw["keyword"] for kw in keywords if matches(kw["keyword"], text)]
             if not matched:
                 continue
 

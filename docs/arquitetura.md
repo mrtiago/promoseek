@@ -14,7 +14,7 @@ Um único processo Python 3.13 (uvicorn) reúne FastAPI 0.137 e dois clientes Te
 
 1. O cliente `user` recebe toda mensagem nova dos canais em que a conta está.
 2. O nome cadastrado é comparado com o username ou o título do canal.
-3. Cada palavra-chave ativa é procurada como **trecho literal**, sem diferenciar maiúsculas.
+3. Cada palavra-chave ativa é procurada por `matching.py`, que ignora maiúsculas, acentos, espaços e pontuação.
 4. Havendo match, grava em `matches` e envia o texto (até 800 caracteres) com o link.
 
 Mensagens editadas não são analisadas.
